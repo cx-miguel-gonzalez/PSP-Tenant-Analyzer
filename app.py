@@ -160,6 +160,20 @@ def _duration_label_filter(minutes):
     return f"{hours} hr{'s' if hours != 1 else ''} {remainder} min"
 
 
+@app.template_filter("compact_number")
+def _compact_number_filter(value):
+    """Short form for chart labels where a full "1,234,567" won't fit above
+    a bar: 1.2M, 45.3K, 812."""
+    if value is None:
+        return "—"
+    value = float(value)
+    for threshold, suffix in ((1e9, "B"), (1e6, "M"), (1e3, "K")):
+        if abs(value) >= threshold:
+            short = f"{value / threshold:.1f}".rstrip("0").rstrip(".")
+            return f"{short}{suffix}"
+    return f"{int(value)}"
+
+
 # In-memory, per-process session store. Deliberately never persisted to disk:
 # credentials and tokens live only as long as this process runs.
 _SESSIONS: dict[str, dict] = {}
@@ -677,6 +691,8 @@ def _scan_health_context():
     pie_slices, total_scans = _build_pie_slices(status_breakdown)
     top_failing = db.top_failing_projects(limit=10)
     max_failure_count = max((row["failure_count"] for row in top_failing), default=0) or 1
+    top_loc = db.top_loc_projects(limit=10)
+    max_total_loc = max((row["total_loc"] for row in top_loc["projects"]), default=0) or 1
 
     return "scan_health.html", {
         "look_back_label": health.look_back_label(health.look_back_days()),
@@ -688,6 +704,8 @@ def _scan_health_context():
         "max_failure_count": max_failure_count,
         "long_running": db.long_running_scans_by_project(min_minutes=30),
         "inconsistent": db.inconsistent_scan_projects(min_scans=3, limit=10),
+        "top_loc": top_loc,
+        "max_total_loc": max_total_loc,
         "top_errors": scan_errors.top_errors(
             [dict(s) for s in db.failed_partial_scans()], db.scan_workflows_by_id(), limit=10,
         ),

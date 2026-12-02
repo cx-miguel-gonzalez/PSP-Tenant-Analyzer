@@ -706,6 +706,10 @@ function initScansExplorer() {
   // whose workflows hit that category (with its name, for the note).
   let scanIdFilter = null;
   let scanIdFilterLabel = "";
+  // Set when a KPI widget picks a project: the Project box then means "this
+  // exact project", so clicking "proj-1" doesn't also pull in "proj-11".
+  // Typing in the Project box goes back to the usual substring match.
+  let projectExact = false;
 
   function matchesFilters(row) {
     if (scanIdFilter && !scanIdFilter.has(row.dataset.scan_id)) return false;
@@ -720,6 +724,10 @@ function initScansExplorer() {
     }
     for (const [field, input] of Object.entries(filterInputs)) {
       if (!input) continue;
+      if (field === "project" && projectExact) {
+        if (input.value && (row.dataset.project || "") !== input.value) return false;
+        continue;
+      }
       const term = input.value.trim().toLowerCase();
       if (term && !(row.dataset[field] || "").toLowerCase().includes(term)) return false;
     }
@@ -840,6 +848,7 @@ function initScansExplorer() {
   Object.values(filterInputs).forEach((input) => {
     if (input) {
       input.addEventListener("input", () => {
+        if (input === filterInputs.project) projectExact = false;
         highlightMode = null;
         minDurationThreshold = null;
         scanIdFilter = null;
@@ -890,6 +899,7 @@ function initScansExplorer() {
   function applyExternalFilter({ status = "", project = "", highlight = null, minDuration = null, scanIds = null, label = "" } = {}) {
     if (statusSelect) statusSelect.value = status;
     if (filterInputs.project) filterInputs.project.value = project;
+    projectExact = !!project;
     if (filterInputs.branch) filterInputs.branch.value = "";
     if (filterInputs.origin) filterInputs.origin.value = "";
     if (filterInputs.initiator) filterInputs.initiator.value = "";
@@ -941,7 +951,7 @@ function initKpiInteractions() {
     });
   });
 
-  document.querySelectorAll(".bar-column[data-project]").forEach((btn) => {
+  document.querySelectorAll(".bar-column[data-project]:not([data-kpi-link])").forEach((btn) => {
     btn.addEventListener("click", () => {
       if (scansExplorerApi) {
         scansExplorerApi.applyExternalFilter({ status: "Failed,Partial", project: btn.dataset.project });

@@ -989,3 +989,9 @@ td.hbar-col { white-space: nowrap; }
 .trend-axis-x { grid-column: 2; display: flex; justify-content: space-between; margin-top: .35rem; font-size: .7rem; color: var(--cx-text-muted); }
 .trend-table { margin-top: .75rem; font-size: .85rem; }
 .trend-table summary { cursor: pointer; color: var(--cx-text-muted); }
+
+/* Scan Health -- Top Projects by Scanned LOC: one column per week, so long
+   look-back windows scroll sideways instead of squeezing the columns. */
+.table-scroll { overflow-x: auto; }
+.loc-by-week-table th, .loc-by-week-table td { white-space: nowrap; }
+.loc-by-week-table .numeric-cell { text-align: right; }
