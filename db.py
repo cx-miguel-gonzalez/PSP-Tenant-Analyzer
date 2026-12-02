@@ -994,6 +994,55 @@ def top_failing_projects(limit: int = 10) -> list[sqlite3.Row]:
         ).fetchall()
 
 
+def top_loc_projects(limit: int = 10) -> dict:
+    """Top projects by total lines of code scanned across every cached scan
+    (the cache only holds the Look Back window), with each project's LOC
+    broken down by week. Weeks start on Monday (UTC) and run contiguously
+    from the earliest to the latest week any of these projects was scanned,
+    so a week with no scans shows up as a gap rather than disappearing.
+    Scans with no LOC recorded don't count toward either figure."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT project_id, project_name, created_at, loc
+            FROM scans
+            WHERE loc IS NOT NULL AND loc > 0
+            """
+        ).fetchall()
+
+    projects: dict = {}
+    for row in rows:
+        key = row["project_id"] or row["project_name"]
+        if key is None:
+            continue
+        entry = projects.setdefault(key, {
+            "project_id": row["project_id"], "project_name": row["project_name"],
+            "total_loc": 0, "scan_count": 0, "by_week": {},
+        })
+        entry["total_loc"] += row["loc"]
+        entry["scan_count"] += 1
+        created = _parse_timestamp(row["created_at"])
+        if created is not None:
+            if created.tzinfo is not None:
+                created = created.astimezone(timezone.utc)
+            week = (created.date() - timedelta(days=created.weekday())).isoformat()
+            entry["by_week"][week] = entry["by_week"].get(week, 0) + row["loc"]
+
+    top = sorted(projects.values(), key=lambda p: p["total_loc"], reverse=True)[:limit]
+    week_keys = sorted({w for p in top for w in p["by_week"]})
+    weeks: list[str] = []
+    if week_keys:
+        current = datetime.fromisoformat(week_keys[0]).date()
+        last = datetime.fromisoformat(week_keys[-1]).date()
+        while current <= last:
+            weeks.append(current.isoformat())
+            current += timedelta(days=7)
+    for p in top:
+        p["weekly"] = [p["by_week"].get(w, 0) for w in weeks]
+        del p["by_week"]
+    return {"weeks": weeks, "projects": top}
+
+
 def failed_partial_scans() -> list[sqlite3.Row]:
     with get_connection() as conn:
         return conn.execute(

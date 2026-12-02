@@ -59,6 +59,25 @@
       {% endif %}
     </div>
 
+    <div class="kpi-card">
+      <h3>Top Projects by Scanned LOC <span class="section-note">({{ look_back_label }})</span></h3>
+      {% if top_loc.projects %}
+      <div class="bar-chart">
+        {% for row in top_loc.projects %}
+        <button type="button" class="bar-column" data-project="{{ row.project_name or row.project_id }}" data-kpi-link="loc"
+          title="{{ row.project_name or row.project_id }}: {{ '{:,}'.format(row.total_loc) }} LOC across {{ row.scan_count }} scan{{ '' if row.scan_count == 1 else 's' }}">
+          <span class="bar-value">{{ row.total_loc | compact_number }}</span>
+          <div class="bar" style="height: {{ (row.total_loc / max_total_loc * 100) | round(1) }}%;"></div>
+          <span class="bar-label">{{ row.project_name or row.project_id }}</span>
+        </button>
+        {% endfor %}
+      </div>
+      <p class="section-note">Total LOC across every scan in the window. Click a bar to see that project's scans below.</p>
+      {% else %}
+        <p class="empty-state">No scans with lines-of-code data found.</p>
+      {% endif %}
+    </div>
+
     {% set te = top_errors %}
     <div class="kpi-card kpi-card-wide">
       <h3>Top Error Categories <span class="section-note">(from the workflows of all Failed + Partial scans)</span></h3>
@@ -161,6 +180,41 @@
       <p class="section-note">Click a project name to see its scans below, with longer scans highlighted red and shorter ones green (relative to that project's own average).</p>
       {% else %}
         <p class="empty-state">Not enough scan history yet (need at least 3 scans for the same project).</p>
+      {% endif %}
+    </div>
+
+    <div class="kpi-card kpi-card-wide">
+      <h3>Top Projects by Scanned LOC <span class="section-note">({{ look_back_label }}, by week starting Monday)</span></h3>
+      {% if top_loc.projects %}
+      <div class="table-scroll">
+        <table class="data-table loc-by-week-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Project</th>
+              {% for week in top_loc.weeks %}
+              <th class="numeric-cell" title="Week of {{ week }}">{{ week[5:] }}</th>
+              {% endfor %}
+              <th class="numeric-cell">Total LOC</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in top_loc.projects %}
+            <tr>
+              <td>{{ loop.index }}</td>
+              <td><button type="button" class="link-button" data-project="{{ row.project_name or row.project_id }}" data-kpi-link="loc">{{ row.project_name or row.project_id }}</button></td>
+              {% for value in row.weekly %}
+              <td class="numeric-cell">{{ "{:,}".format(value) if value else "—" }}</td>
+              {% endfor %}
+              <td class="numeric-cell"><strong>{{ "{:,}".format(row.total_loc) }}</strong> <span class="section-note">({{ row.scan_count }} scan{{ '' if row.scan_count == 1 else 's' }})</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="section-note">LOC is summed across every scan of the project in the window, so a project scanned often counts its code each time. Week columns are labeled MM-DD of the Monday they start on. Click a project name to see its scans below.</p>
+      {% else %}
+        <p class="empty-state">No scans with lines-of-code data found.</p>
       {% endif %}
     </div>
 
