@@ -12,6 +12,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+# Pull Alpine's patched OS packages on top of the base image (e.g. zlib
+# 1.3.2-r1 -> 1.4-r0, openssl 3.5.9 -> 3.5.10, sqlite, libffi, busybox),
+# which the upstream python image hasn't been rebuilt with yet.
+RUN apk upgrade --no-cache
+
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt gunicorn==23.0.0
 
