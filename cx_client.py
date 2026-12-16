@@ -485,12 +485,23 @@ def list_scans(base_url: str, token: str, limit: int | None = None, since=None, 
         page_ids = {str(item.get("id")) for item in items if item.get("id") is not None}
         if page_ids and page_ids <= seen_ids:
             break
-        seen_ids |= page_ids
+        # Offset paging over a list sorted newest-first shifts while it is
+        # read: every scan created mid-listing pushes older scans one place
+        # down, so the next page repeats them. Over a long listing on a busy
+        # tenant that is common; keep only scans not already seen.
+        new_items = []
+        for item in items:
+            item_id = item.get("id")
+            if item_id is not None and str(item_id) in seen_ids:
+                continue
+            if item_id is not None:
+                seen_ids.add(str(item_id))
+            new_items.append(item)
 
         hit_cutoff = False
         if since is not None:
             kept = []
-            for item in items:
+            for item in new_items:
                 created_at = _parse_iso(item.get("createdAt") or item.get("created_at"))
                 if created_at is not None and created_at < since:
                     hit_cutoff = True
@@ -498,7 +509,7 @@ def list_scans(base_url: str, token: str, limit: int | None = None, since=None, 
                 kept.append(item)
             all_items.extend(kept)
         else:
-            all_items.extend(items)
+            all_items.extend(new_items)
         if on_page is not None:
             on_page(len(all_items))
 
