@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 import os
 import re
 import secrets
@@ -34,6 +35,8 @@ import rule_catalog
 import scan_errors
 from version import __version__
 from sections import SECTIONS, SECTIONS_BY_KEY, DASHBOARD_ICON, ANALYZER_CONFIG_ICON, RECOMMENDATIONS_ICON
+
+logger = logging.getLogger(__name__)
 
 load_dotenv()
 
@@ -2208,10 +2211,12 @@ def _run_section_sync(sid: str, section_key: str, **extra_kwargs) -> None:
         db.set_sync_done(section_key, count, message)
         status.update(state="done", message=message)
     except cx_client.CxApiError as exc:
+        logger.exception("Sync of section %s failed", section_key)
         message = f"Sync failed: {exc}"
         db.set_sync_status(section_key, "error", message)
         status.update(state="error", message=message)
     except Exception as exc:  # safety net so the UI never polls forever
+        logger.exception("Sync of section %s failed", section_key)
         message = f"Sync failed: {exc}"
         db.set_sync_status(section_key, "error", message)
         status.update(state="error", message=message)
@@ -2267,8 +2272,10 @@ def _run_all_sync(sid: str) -> None:
             count, message = section_cfg["sync_fn"](sess)
             db.set_sync_done(key, count, message)
         except cx_client.CxApiError as exc:
+            logger.exception("Sync of section %s failed", key)
             db.set_sync_status(key, "error", f"Sync failed: {exc}")
         except Exception as exc:
+            logger.exception("Sync of section %s failed", key)
             db.set_sync_status(key, "error", f"Sync failed: {exc}")
         status.update(current=i)
 
