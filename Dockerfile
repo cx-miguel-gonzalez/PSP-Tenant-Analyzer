@@ -3,7 +3,7 @@
 # for. Python 3.15 rather than 3.12: the 3.12.16 image carries pip 25.0.1
 # (bundled certifi with compromised eMudhra certs, CVE-2026-133949) and krb5;
 # 3.15.2 ships pip 26.2.2 and no krb5. Pinned to a patch release.
-FROM python:3.15.2-alpine3.24
+FROM python:3.15.3-alpine3.24
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
